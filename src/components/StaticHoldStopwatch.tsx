@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Play, RotateCcw, Square, Timer } from 'lucide-react';
+import { useApp } from '../context/AppContext';
 import { playCountdownBeep, playGoTone, playHoldMilestoneTick } from '../lib/audio';
 
 interface StaticHoldStopwatchProps {
@@ -19,6 +20,7 @@ export const StaticHoldStopwatch: React.FC<StaticHoldStopwatchProps> = ({
   targetHoldSeconds,
   onApplySeconds,
 }) => {
+  const { t } = useApp();
   const [phase, setPhase] = useState<Phase>('idle');
   const [countdownLeft, setCountdownLeft] = useState(3);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -103,11 +105,11 @@ export const StaticHoldStopwatch: React.FC<StaticHoldStopwatchProps> = ({
     <div className="stopwatch-card">
       <div className="stopwatch-header">
         <span className="stopwatch-label">
-          <Timer size={15} /> Static Hold Stopwatch
+          <Timer size={15} /> {t.execution.stopwatchLabel}
         </span>
         {targetHoldSeconds ? (
           <span className={`target-chip ${targetHit ? 'hit' : ''}`}>
-            Target: {targetHoldSeconds}s+
+            {t.execution.targetChip(targetHoldSeconds)}
           </span>
         ) : null}
       </div>
@@ -116,7 +118,7 @@ export const StaticHoldStopwatch: React.FC<StaticHoldStopwatchProps> = ({
         {phase === 'countdown' ? (
           <div className="stopwatch-countdown">
             <span className="countdown-num">{countdownLeft}</span>
-            <span className="countdown-sub">Get into position...</span>
+            <span className="countdown-sub">{t.execution.getIntoPosition}</span>
           </div>
         ) : (
           <div className={`stopwatch-time ${phase === 'running' ? 'active' : ''}`}>
@@ -134,7 +136,13 @@ export const StaticHoldStopwatch: React.FC<StaticHoldStopwatchProps> = ({
               aria-label="Start hold stopwatch"
             >
               <Play size={18} fill="currentColor" />
-              <span>{phase === 'stopped' ? 'Retry' : countdownEnabled ? '3s + Go' : 'Start'}</span>
+              <span>
+                {phase === 'stopped'
+                  ? t.execution.retry
+                  : countdownEnabled
+                    ? t.execution.start3s
+                    : t.execution.start}
+              </span>
             </button>
           ) : (
             <button
@@ -144,7 +152,7 @@ export const StaticHoldStopwatch: React.FC<StaticHoldStopwatchProps> = ({
               aria-label="Stop hold stopwatch"
             >
               <Square size={18} fill="currentColor" />
-              <span>{phase === 'countdown' ? 'Cancel' : 'Stop'}</span>
+              <span>{phase === 'countdown' ? t.execution.cancel : t.execution.stop}</span>
             </button>
           )}
 

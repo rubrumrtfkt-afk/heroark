@@ -86,4 +86,28 @@ describe('HeroArk end-to-end workout execution & persistence flow', () => {
       expect(screen.getByText('Red + Yellow Combo')).toBeTruthy();
     });
   });
+
+  it('switches between English and PT-BR language modes and persists preference', async () => {
+    const { unmount } = render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Training Command')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'PT-BR' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Comando de Treino')).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'Força de Planche' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /Iniciar Treino A/i })).toBeTruthy();
+    });
+
+    // Reload and ensure PT-BR persisted
+    unmount();
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Comando de Treino')).toBeTruthy();
+    });
+  });
 });

@@ -1,8 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { createInitialState, getTodayLocalDate } from '../data/defaults';
+import { TRANSLATIONS, TranslationStrings } from '../i18n/translations';
 import { delayCycleOnDate, getScheduleForDate, undoDelayOnDate } from '../lib/cycle';
 import { loadAppState, parseAndValidateBackup, saveAppState } from '../lib/storage';
 import {
+  AppLanguage,
   AthleteProfile,
   CycleSettings,
   HeroArkState,
@@ -14,6 +16,9 @@ import {
 
 interface AppContextValue {
   state: HeroArkState;
+  language: AppLanguage;
+  t: TranslationStrings;
+  setLanguage: (lang: AppLanguage) => void;
   loaded: boolean;
   today: string;
   startWorkout: (workoutId: WorkoutId, customDate?: string) => void;
@@ -262,10 +267,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveScreen('dashboard');
   }, [persistState]);
 
+  const language: AppLanguage = state.cycleSettings.language ?? 'en';
+  const t = TRANSLATIONS[language];
+
+  const setLanguage = useCallback(
+    (lang: AppLanguage) => {
+      updateCycleSettings({ language: lang });
+    },
+    [updateCycleSettings]
+  );
+
   return (
     <AppContext.Provider
       value={{
         state,
+        language,
+        t,
+        setLanguage,
         loaded,
         today,
         startWorkout,

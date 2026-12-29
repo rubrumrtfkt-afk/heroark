@@ -1,3 +1,5 @@
+export type AppLanguage = 'en' | 'pt-BR';
+
 export type WorkoutId = 'A' | 'B' | 'C' | 'D';
 
 export type CycleDayNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
@@ -113,6 +115,7 @@ export interface CycleSettings {
   countdownBeforeHold: boolean;
   soundEnabled: boolean;
   vibrationEnabled: boolean;
+  language: AppLanguage;
 }
 
 export interface HeroArkState {

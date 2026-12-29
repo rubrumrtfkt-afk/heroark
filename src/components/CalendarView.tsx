@@ -1,26 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, PauseCircle, Play, RotateCcw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { localizeWorkout } from '../i18n/translations';
 import { formatUTCDate, getScheduleForDate } from '../lib/cycle';
 
-const WEEKDAY_HEADERS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
 export const CalendarView: React.FC = () => {
-  const { state, today, startWorkout, delayToday, undoDelay } = useApp();
+  const { state, language, t, today, startWorkout, delayToday, undoDelay } = useApp();
 
   const [year, month] = useMemo(() => {
     const [y, m] = today.split('-').map(Number);
@@ -74,18 +59,22 @@ export const CalendarView: React.FC = () => {
   const selectedInfo = getScheduleForDate(selectedDate, state.cycleSettings, state.sessions);
   const selectedWorkout =
     selectedInfo.slot.type === 'workout' && selectedInfo.slot.workoutId
-      ? state.workouts[selectedInfo.slot.workoutId]
+      ? localizeWorkout(state.workouts[selectedInfo.slot.workoutId], language)
       : null;
+
+  const completedTitle = selectedInfo.completedSession
+    ? localizeWorkout(state.workouts[selectedInfo.completedSession.workoutId], language).title
+    : '';
 
   return (
     <div className="view-stack">
       <header className="page-header">
         <div>
-          <span className="brand-kicker">DYNAMIC 8-DAY SCHEDULE</span>
-          <h1 className="page-title">Training Calendar</h1>
+          <span className="brand-kicker">{t.calendar.kicker}</span>
+          <h1 className="page-title">{t.calendar.title}</h1>
         </div>
         <button type="button" className="btn-secondary-sm" onClick={jumpToToday}>
-          Today
+          {t.calendar.today}
         </button>
       </header>
 
@@ -95,7 +84,7 @@ export const CalendarView: React.FC = () => {
             <ChevronLeft size={20} />
           </button>
           <h2 className="cal-month-title">
-            {MONTH_NAMES[viewMonth]} {viewYear}
+            {t.calendar.months[viewMonth]} {viewYear}
           </h2>
           <button type="button" className="btn-icon-muted" onClick={nextMonth} aria-label="Next month">
             <ChevronRight size={20} />
@@ -103,7 +92,7 @@ export const CalendarView: React.FC = () => {
         </div>
 
         <div className="cal-weekdays">
-          {WEEKDAY_HEADERS.map((wd) => (
+          {t.calendar.weekdays.map((wd) => (
             <span key={wd}>{wd}</span>
           ))}
         </div>
@@ -154,13 +143,13 @@ export const CalendarView: React.FC = () => {
 
         <div className="cal-legend">
           <span>
-            <i className="legend-dot workout" /> A/B/C/D Scheduled
+            <i className="legend-dot workout" /> {t.calendar.legendScheduled}
           </span>
           <span>
-            <i className="legend-dot rest" /> R: Rest · S: Shifted
+            <i className="legend-dot rest" /> {t.calendar.legendRest}
           </span>
           <span>
-            <i className="legend-dot done" /> Completed
+            <i className="legend-dot done" /> {t.calendar.legendDone}
           </span>
         </div>
       </section>
@@ -169,32 +158,34 @@ export const CalendarView: React.FC = () => {
       <section className="panel-card">
         <div className="panel-header">
           <h3>
-            {selectedDate} {selectedDate === today ? '(Today)' : ''}
+            {selectedDate} {selectedDate === today ? t.calendar.todayTag : ''}
           </h3>
           <span className="cycle-day-badge">
-            {selectedInfo.isBeforeStart ? 'Pre-Cycle' : `Day ${selectedInfo.cycleDay} / 8`}
+            {selectedInfo.isBeforeStart
+              ? t.calendar.preCycle
+              : t.calendar.dayOf8(selectedInfo.cycleDay)}
           </span>
         </div>
 
         {selectedInfo.completedSession ? (
           <div className="selected-day-body">
             <p className="selected-title">
-              Completed: Workout {selectedInfo.completedSession.workoutId} —{' '}
-              {selectedInfo.completedSession.workoutTitle}
+              {t.calendar.completedPrefix}{' '}
+              {t.dashboard.workoutLabel(selectedInfo.completedSession.workoutId)} — {completedTitle}
             </p>
             <p className="hero-sub">
-              {selectedInfo.completedSession.exercises.reduce((a, e) => a + e.sets.length, 0)} sets logged ·
-              Fatigue {selectedInfo.completedSession.fatigue ?? '-'}/10
+              {t.calendar.setsLoggedMeta(
+                selectedInfo.completedSession.exercises.reduce((a, e) => a + e.sets.length, 0),
+                selectedInfo.completedSession.fatigue ?? '-'
+              )}
             </p>
           </div>
         ) : selectedInfo.isBeforeStart ? (
-          <p className="hero-sub">
-            Before configured cycle start date ({state.cycleSettings.cycleStartDate}).
-          </p>
+          <p className="hero-sub">{t.calendar.beforeStartMsg(state.cycleSettings.cycleStartDate)}</p>
         ) : selectedWorkout ? (
           <div className="selected-day-body">
             <p className="selected-title" style={{ color: selectedWorkout.accentColor }}>
-              Workout {selectedWorkout.code} — {selectedWorkout.title}
+              {t.dashboard.workoutLabel(selectedWorkout.code)} — {selectedWorkout.title}
             </p>
             <p className="hero-sub">{selectedWorkout.subtitle}</p>
             <div className="selected-day-actions">
@@ -203,32 +194,32 @@ export const CalendarView: React.FC = () => {
                 className="btn-primary-sm"
                 onClick={() => startWorkout(selectedWorkout.id, selectedDate)}
               >
-                <Play size={15} fill="currentColor" /> Log / Start on {selectedDate}
+                <Play size={15} fill="currentColor" /> {t.calendar.logStartOn(selectedDate)}
               </button>
               <button
                 type="button"
                 className="btn-ghost-sm"
                 onClick={() => delayToday(selectedDate)}
               >
-                <PauseCircle size={15} /> Shift +1 Day
+                <PauseCircle size={15} /> {t.calendar.shift1Day}
               </button>
             </div>
           </div>
         ) : (
           <div className="selected-day-body">
             <p className="selected-title">
-              {selectedInfo.isExtraRest ? 'Extra Recovery Day (Shifted)' : 'Scheduled Rest Day'}
+              {selectedInfo.isExtraRest
+                ? t.calendar.extraRecoveryTitle
+                : t.calendar.scheduledRestTitle}
             </p>
-            <p className="hero-sub">
-              One rest day between every workout protects elbows, wrists, and CNS output.
-            </p>
+            <p className="hero-sub">{t.calendar.restGuidance}</p>
             {selectedInfo.isExtraRest ? (
               <button
                 type="button"
                 className="btn-secondary-sm"
                 onClick={() => undoDelay(selectedDate)}
               >
-                <RotateCcw size={14} /> Remove Extra Rest Shift
+                <RotateCcw size={14} /> {t.calendar.removeExtraRest}
               </button>
             ) : null}
           </div>

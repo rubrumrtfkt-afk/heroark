@@ -13,6 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { localizeBandName, localizeCategory, localizeWorkout } from '../i18n/translations';
 import { computeEffectiveLoadKg } from '../lib/analytics';
 import { FormQuality, JointStatus, SetLog } from '../types/training';
 import { formatMmSs, RestTimerBar } from './RestTimerBar';
@@ -21,6 +22,8 @@ import { StaticHoldStopwatch } from './StaticHoldStopwatch';
 export const WorkoutExecution: React.FC = () => {
   const {
     state,
+    language,
+    t,
     updateDraft,
     discardDraft,
     completeWorkout,
@@ -28,7 +31,9 @@ export const WorkoutExecution: React.FC = () => {
   } = useApp();
 
   const draft = state.activeDraft;
-  const template = draft ? state.workouts[draft.workoutId] : null;
+  const rawTemplate = draft ? state.workouts[draft.workoutId] : null;
+  const template = rawTemplate ? localizeWorkout(rawTemplate, language) : null;
+
   const activeBands = useMemo(
     () => state.bands.filter((b) => !b.archived).sort((a, b) => a.assistanceKg - b.assistanceKg),
     [state.bands]
@@ -54,7 +59,6 @@ export const WorkoutExecution: React.FC = () => {
   const [sessionNotes, setSessionNotes] = useState<string>(draft?.notes ?? '');
   const [confirmDiscard, setConfirmDiscard] = useState<boolean>(false);
 
-  // Elapsed workout timer
   useEffect(() => {
     if (!draft) return;
     const startMs = Date.parse(draft.startedAt);
@@ -70,7 +74,6 @@ export const WorkoutExecution: React.FC = () => {
   const currentExerciseTemplate = template?.exercises[exerciseIdx];
   const currentExerciseLog = draft?.exercises[exerciseIdx];
 
-  // Lookup previous completed session's sets for this exercise
   const previousExerciseData = useMemo(() => {
     if (!currentExerciseTemplate) return null;
     for (const sess of state.sessions) {
@@ -83,7 +86,6 @@ export const WorkoutExecution: React.FC = () => {
     return null;
   }, [state.sessions, currentExerciseTemplate]);
 
-  // Smart pre-fill when switching exercises
   useEffect(() => {
     if (!currentExerciseTemplate) return;
     const loggedSets = currentExerciseLog?.sets ?? [];
@@ -114,21 +116,16 @@ export const WorkoutExecution: React.FC = () => {
     setRpe(lastLogged?.rpe ?? 8);
     setQuality('clean');
     setSetNotes('');
-  }, [
-    exerciseIdx,
-    currentExerciseTemplate?.id,
-    activeBands,
-    // Intentionally omit currentExerciseLog?.sets so changing sets doesn't reset user's current tweaks unless desired
-  ]);
+  }, [exerciseIdx, currentExerciseTemplate?.id, activeBands]);
 
   if (!draft || !template || !currentExerciseTemplate || !currentExerciseLog) {
     return (
       <div className="empty-state-card">
         <Activity size={36} className="accent-icon" />
-        <h2>No Active Workout</h2>
-        <p>Start today&apos;s scheduled workout from the Dashboard to track sets and rest intervals.</p>
+        <h2>{t.execution.noActiveTitle}</h2>
+        <p>{t.execution.noActiveDesc}</p>
         <button type="button" className="btn-primary" onClick={() => setActiveScreen('dashboard')}>
-          Go to Dashboard
+          {t.execution.goToDashboard}
         </button>
       </div>
     );
@@ -208,7 +205,7 @@ export const WorkoutExecution: React.FC = () => {
     setRestEndTimeMs((prev) => {
       if (!prev) return null;
       const next = prev + deltaSec * 1000;
-      if (deltaSec > 0) setRestTotalSec((t) => t + deltaSec);
+      if (deltaSec > 0) setRestTotalSec((tot) => tot + deltaSec);
       return Math.max(Date.now() + 1000, next);
     });
   };
@@ -232,7 +229,7 @@ export const WorkoutExecution: React.FC = () => {
           type="button"
           className="btn-icon-muted"
           onClick={() => setActiveScreen('dashboard')}
-          aria-label="Back to dashboard (draft stays saved)"
+          aria-label="Back to dashboard"
         >
           <ArrowLeft size={20} />
         </button>
@@ -240,7 +237,7 @@ export const WorkoutExecution: React.FC = () => {
         <div className="exec-title-block">
           <div className="exec-badge-row">
             <span className="workout-pill" style={{ borderColor: template.accentColor, color: template.accentColor }}>
-              Workout {template.code}
+              {t.execution.workoutPill(template.code)}
             </span>
             <span className="exec-clock">
               <Clock size={13} /> {formatMmSs(elapsedSec)}
@@ -254,14 +251,14 @@ export const WorkoutExecution: React.FC = () => {
           className="btn-finish-top"
           onClick={() => setShowFinishModal(true)}
         >
-          Finish
+          {t.execution.finish}
         </button>
       </header>
 
       {/* Readiness & Quick Rest Trigger */}
       <div className="readiness-strip">
         <div className="readiness-group">
-          <span className="strip-label">Readiness:</span>
+          <span className="strip-label">{t.execution.readiness}</span>
           {[1, 2, 3, 4, 5].map((lvl) => (
             <button
               key={lvl}
@@ -281,7 +278,7 @@ export const WorkoutExecution: React.FC = () => {
             setRestEndTimeMs(Date.now() + currentExerciseTemplate.restSeconds * 1000);
           }}
         >
-          Start {formatMmSs(currentExerciseTemplate.restSeconds)} Rest
+          {t.execution.startRest(formatMmSs(currentExerciseTemplate.restSeconds))}
         </button>
       </div>
 
@@ -321,11 +318,7 @@ export const WorkoutExecution: React.FC = () => {
         <div className="ex-card-top">
           <div>
             <span className={`category-tag cat-${currentExerciseTemplate.category}`}>
-              {currentExerciseTemplate.category === 'planche'
-                ? 'Planche Focus'
-                : currentExerciseTemplate.category === 'front_lever'
-                  ? 'Front Lever'
-                  : 'Supporting'}
+              {localizeCategory(currentExerciseTemplate.category, language)}
             </span>
             <h2 className="ex-name">{currentExerciseTemplate.name}</h2>
           </div>
@@ -341,11 +334,14 @@ export const WorkoutExecution: React.FC = () => {
 
         <div className="ex-targets-row">
           <span>
-            Target: <strong>{currentExerciseTemplate.targetSets} sets</strong>
+            {t.execution.target}{' '}
+            <strong>
+              {currentExerciseTemplate.targetSets} {t.execution.sets}
+            </strong>
           </span>
           {currentExerciseTemplate.targetHoldSeconds ? (
             <span>
-              Hold:{' '}
+              {t.execution.hold}{' '}
               <strong>
                 {currentExerciseTemplate.targetHoldSeconds}
                 {currentExerciseTemplate.targetHoldMaxSeconds
@@ -357,7 +353,7 @@ export const WorkoutExecution: React.FC = () => {
           ) : null}
           {currentExerciseTemplate.targetReps ? (
             <span>
-              Reps:{' '}
+              {t.execution.reps}{' '}
               <strong>
                 {currentExerciseTemplate.targetReps}
                 {currentExerciseTemplate.targetRepsMax
@@ -367,7 +363,7 @@ export const WorkoutExecution: React.FC = () => {
             </span>
           ) : null}
           <span>
-            Rest: <strong>{formatMmSs(currentExerciseTemplate.restSeconds)}</strong>
+            {t.execution.rest} <strong>{formatMmSs(currentExerciseTemplate.restSeconds)}</strong>
           </span>
         </div>
 
@@ -375,7 +371,7 @@ export const WorkoutExecution: React.FC = () => {
 
         {previousExerciseData ? (
           <div className="prev-ref-box">
-            <span className="prev-ref-label">Last ({previousExerciseData.date}):</span>
+            <span className="prev-ref-label">{t.execution.last(previousExerciseData.date)}</span>
             <span className="prev-ref-values">
               {previousExerciseData.sets
                 .slice(0, 3)
@@ -411,16 +407,16 @@ export const WorkoutExecution: React.FC = () => {
       {/* Per-Set Input Logger */}
       <section className="set-logger-card">
         <div className="logger-title-row">
-          <h3>Set #{currentExerciseLog.sets.length + 1}</h3>
+          <h3>{t.execution.setNumber(currentExerciseLog.sets.length + 1)}</h3>
           <span className="effective-load-pill">
-            Effective Load: <strong>{effectiveLoadKg} kg</strong> / {state.profile.weightKg} kg BW
+            {t.execution.effectiveLoad(effectiveLoadKg, state.profile.weightKg)}
           </span>
         </div>
 
         {/* Resistance Band Picker */}
         {currentExerciseTemplate.usesBand ? (
           <div className="field-block">
-            <label className="field-label">Resistance Band Assistance</label>
+            <label className="field-label">{t.execution.bandAssistance}</label>
             <div className="band-grid">
               {activeBands.map((band) => (
                 <button
@@ -430,7 +426,9 @@ export const WorkoutExecution: React.FC = () => {
                   onClick={() => setSelectedBandId(band.id)}
                 >
                   <span className="band-dot" style={{ backgroundColor: band.colorHex }} />
-                  <span className="band-chip-name">{band.name.split('—')[0].trim()}</span>
+                  <span className="band-chip-name">
+                    {localizeBandName(band, language).split('—')[0].trim()}
+                  </span>
                   <span className="band-chip-kg">
                     {band.assistanceKg === 0 ? '0 kg' : `-${band.assistanceKg} kg`}
                   </span>
@@ -446,7 +444,7 @@ export const WorkoutExecution: React.FC = () => {
           currentExerciseTemplate.trackingMode === 'hold_and_reps' ? (
             <div className="stepper-box">
               <label htmlFor="hold-input" className="field-label">
-                Hold Duration (s)
+                {t.execution.holdDuration}
               </label>
               <div className="stepper-controls">
                 <button
@@ -482,7 +480,7 @@ export const WorkoutExecution: React.FC = () => {
           currentExerciseTemplate.trackingMode === 'hold_and_reps' ? (
             <div className="stepper-box">
               <label htmlFor="reps-input" className="field-label">
-                Reps
+                {t.execution.reps.replace(':', '')}
               </label>
               <div className="stepper-controls">
                 <button
@@ -516,7 +514,7 @@ export const WorkoutExecution: React.FC = () => {
           {currentExerciseTemplate.usesAddedWeight ? (
             <div className="stepper-box">
               <label htmlFor="weight-input" className="field-label">
-                Added Weight (kg)
+                {t.execution.addedWeight}
               </label>
               <div className="stepper-controls">
                 <button
@@ -552,7 +550,7 @@ export const WorkoutExecution: React.FC = () => {
         {/* RPE & Form Quality */}
         <div className="rpe-quality-grid">
           <div className="field-block">
-            <label className="field-label">RPE (Effort: {rpe}/10)</label>
+            <label className="field-label">{t.execution.rpeLabel(rpe)}</label>
             <div className="pill-row">
               {[6, 7, 8, 9, 10].map((val) => (
                 <button
@@ -568,7 +566,7 @@ export const WorkoutExecution: React.FC = () => {
           </div>
 
           <div className="field-block">
-            <label className="field-label">Form Quality</label>
+            <label className="field-label">{t.execution.formQuality}</label>
             <div className="pill-row">
               {(['clean', 'shaky', 'failed'] as FormQuality[]).map((q) => (
                 <button
@@ -577,7 +575,7 @@ export const WorkoutExecution: React.FC = () => {
                   className={`quality-pill quality-${q} ${quality === q ? 'active' : ''}`}
                   onClick={() => setQuality(q)}
                 >
-                  {q === 'clean' ? 'Clean' : q === 'shaky' ? 'Shaky' : 'Failed'}
+                  {t.execution.quality[q]}
                 </button>
               ))}
             </div>
@@ -587,14 +585,14 @@ export const WorkoutExecution: React.FC = () => {
         <input
           type="text"
           className="note-input"
-          placeholder="Optional set note (e.g., scapulae stayed protracted)"
+          placeholder={t.execution.notePlaceholder}
           value={setNotes}
           onChange={(e) => setSetNotes(e.target.value)}
         />
 
         <button type="button" className="btn-log-set" onClick={handleLogSet}>
           <CheckCircle2 size={20} />
-          <span>Log Set #{currentExerciseLog.sets.length + 1}</span>
+          <span>{t.execution.logSet(currentExerciseLog.sets.length + 1)}</span>
         </button>
       </section>
 
@@ -602,7 +600,10 @@ export const WorkoutExecution: React.FC = () => {
       <section className="logged-sets-card">
         <div className="logged-sets-header">
           <h3>
-            Logged Sets ({currentExerciseLog.sets.length}/{currentExerciseTemplate.targetSets})
+            {t.execution.loggedSetsHeader(
+              currentExerciseLog.sets.length,
+              currentExerciseTemplate.targetSets
+            )}
           </h3>
           {exerciseIdx < template.exercises.length - 1 ? (
             <button
@@ -610,17 +611,17 @@ export const WorkoutExecution: React.FC = () => {
               className="btn-next-ex"
               onClick={() => setExerciseIdx((i) => Math.min(template.exercises.length - 1, i + 1))}
             >
-              Next Exercise <ChevronRight size={16} />
+              {t.execution.nextExercise} <ChevronRight size={16} />
             </button>
           ) : (
             <button type="button" className="btn-next-ex" onClick={() => setShowFinishModal(true)}>
-              Review & Finish <ChevronRight size={16} />
+              {t.execution.reviewFinish} <ChevronRight size={16} />
             </button>
           )}
         </div>
 
         {currentExerciseLog.sets.length === 0 ? (
-          <p className="muted-empty">No sets logged yet for this exercise.</p>
+          <p className="muted-empty">{t.execution.noSetsForExercise}</p>
         ) : (
           <div className="sets-list">
             {currentExerciseLog.sets.map((s) => {
@@ -629,6 +630,14 @@ export const WorkoutExecution: React.FC = () => {
                 s.assistanceKgSnapshot ?? 0,
                 s.addedWeightKg ?? 0
               );
+              const bandLabel = s.bandNameSnapshot
+                ? localizeBandName(
+                    { id: s.bandId ?? 'custom', name: s.bandNameSnapshot },
+                    language
+                  )
+                    .split('—')[0]
+                    .trim()
+                : null;
               return (
                 <div key={s.id} className="logged-set-row">
                   <div className="set-row-main">
@@ -636,11 +645,9 @@ export const WorkoutExecution: React.FC = () => {
                     <span className="set-metric">
                       {s.holdSeconds ? `${s.holdSeconds}s` : ''}
                       {s.holdSeconds && s.reps ? ' · ' : ''}
-                      {s.reps ? `${s.reps} reps` : ''}
+                      {s.reps ? `${s.reps}r` : ''}
                     </span>
-                    {s.bandNameSnapshot ? (
-                      <span className="set-band-tag">{s.bandNameSnapshot.split('—')[0].trim()}</span>
-                    ) : null}
+                    {bandLabel ? <span className="set-band-tag">{bandLabel}</span> : null}
                     {s.addedWeightKg ? (
                       <span className="set-band-tag">+{s.addedWeightKg} kg</span>
                     ) : null}
@@ -648,7 +655,9 @@ export const WorkoutExecution: React.FC = () => {
                   <div className="set-row-meta">
                     <span className="set-eff">{eff}kg</span>
                     <span className="set-rpe">RPE {s.rpe}</span>
-                    <span className={`quality-dot quality-${s.quality}`}>{s.quality}</span>
+                    <span className={`quality-dot quality-${s.quality}`}>
+                      {t.execution.quality[s.quality]}
+                    </span>
                     <button
                       type="button"
                       className="btn-delete-set"
@@ -669,16 +678,16 @@ export const WorkoutExecution: React.FC = () => {
       <div className="exec-footer-danger">
         {!confirmDiscard ? (
           <button type="button" className="btn-text-danger" onClick={() => setConfirmDiscard(true)}>
-            Discard Workout Draft
+            {t.execution.discardDraft}
           </button>
         ) : (
           <div className="confirm-discard-row">
-            <span>Discard all {totalSetsLogged} logged sets?</span>
+            <span>{t.execution.discardConfirm(totalSetsLogged)}</span>
             <button type="button" className="btn-danger-sm" onClick={discardDraft}>
-              Yes, Discard
+              {t.execution.yesDiscard}
             </button>
             <button type="button" className="btn-ghost-sm" onClick={() => setConfirmDiscard(false)}>
-              Cancel
+              {t.execution.cancel}
             </button>
           </div>
         )}
@@ -690,30 +699,30 @@ export const WorkoutExecution: React.FC = () => {
           <div className="modal-card">
             <div className="modal-header">
               <h2>
-                <Flame size={20} className="accent-icon" /> Complete Workout {template.code}
+                <Flame size={20} className="accent-icon" /> {t.execution.completeWorkout(template.code)}
               </h2>
             </div>
 
             <div className="summary-stats-grid">
               <div className="summary-stat">
                 <span className="stat-val">{totalSetsLogged}</span>
-                <span className="stat-lbl">Sets Logged</span>
+                <span className="stat-lbl">{t.execution.setsLogged}</span>
               </div>
               <div className="summary-stat">
                 <span className="stat-val">{formatMmSs(elapsedSec)}</span>
-                <span className="stat-lbl">Duration</span>
+                <span className="stat-lbl">{t.execution.duration}</span>
               </div>
             </div>
 
             {totalSetsLogged === 0 ? (
               <div className="warning-banner">
-                <AlertTriangle size={16} /> You haven&apos;t logged any sets yet.
+                <AlertTriangle size={16} /> {t.execution.noSetsWarning}
               </div>
             ) : null}
 
             <div className="field-block">
               <label htmlFor="fatigue-range" className="field-label">
-                Session Fatigue: <strong>{fatigue}/10</strong>
+                {t.execution.sessionFatigue(fatigue)}
               </label>
               <input
                 id="fatigue-range"
@@ -725,14 +734,14 @@ export const WorkoutExecution: React.FC = () => {
                 className="range-slider"
               />
               <div className="range-labels">
-                <span>Fresh (1)</span>
-                <span>Optimal (6)</span>
-                <span>Drained (10)</span>
+                <span>{t.execution.fresh}</span>
+                <span>{t.execution.optimal}</span>
+                <span>{t.execution.drained}</span>
               </div>
             </div>
 
             <div className="field-block">
-              <label className="field-label">Joint Comfort After Session</label>
+              <label className="field-label">{t.execution.jointComfort}</label>
               <div className="pill-row wrap">
                 {(['none', 'wrist', 'shoulder', 'elbow', 'lower_back'] as JointStatus[]).map((j) => (
                   <button
@@ -741,7 +750,7 @@ export const WorkoutExecution: React.FC = () => {
                     className={`mini-pill ${jointStatus === j ? 'active' : ''}`}
                     onClick={() => setJointStatus(j)}
                   >
-                    {j === 'none' ? 'No Pain' : j.replace('_', ' ')}
+                    {t.execution.joints[j]}
                   </button>
                 ))}
               </div>
@@ -749,13 +758,13 @@ export const WorkoutExecution: React.FC = () => {
 
             <div className="field-block">
               <label htmlFor="session-notes" className="field-label">
-                Session Notes
+                {t.execution.sessionNotes}
               </label>
               <textarea
                 id="session-notes"
                 rows={3}
                 className="note-textarea"
-                placeholder="How did planche protraction & front lever feel today?"
+                placeholder={t.execution.sessionNotesPlaceholder}
                 value={sessionNotes}
                 onChange={(e) => setSessionNotes(e.target.value)}
               />
@@ -767,14 +776,14 @@ export const WorkoutExecution: React.FC = () => {
                 className="btn-ghost"
                 onClick={() => setShowFinishModal(false)}
               >
-                Keep Training
+                {t.execution.keepTraining}
               </button>
               <button
                 type="button"
                 className="btn-primary"
                 onClick={handleFinishSession}
               >
-                Save to History
+                {t.execution.saveToHistory}
               </button>
             </div>
           </div>

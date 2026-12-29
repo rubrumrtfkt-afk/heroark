@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { CYCLE_SLOTS } from '../data/defaults';
 import { useApp } from '../context/AppContext';
+import { localizeBandName, localizeWorkout } from '../i18n/translations';
 import { getPlancheProgression } from '../lib/analytics';
 import {
   calculateConsistency,
@@ -25,6 +26,8 @@ import {
 export const DashboardView: React.FC = () => {
   const {
     state,
+    language,
+    t,
     today,
     startWorkout,
     resumeDraft,
@@ -42,25 +45,44 @@ export const DashboardView: React.FC = () => {
 
   const scheduledWorkout =
     todayInfo.slot.type === 'workout' && todayInfo.slot.workoutId
-      ? state.workouts[todayInfo.slot.workoutId]
+      ? localizeWorkout(state.workouts[todayInfo.slot.workoutId], language)
       : null;
 
-  const nextWorkoutTemplate = state.workouts[nextWorkout.workoutId];
+  const nextWorkoutTemplate = localizeWorkout(state.workouts[nextWorkout.workoutId], language);
+
+  const latestBandName = latestPlanche
+    ? localizeBandName(
+        {
+          id:
+            state.bands.find((b) => b.name === latestPlanche.bandName)?.id ?? 'none',
+          name: latestPlanche.bandName,
+        },
+        language
+      )
+    : '';
+
+  const draftWorkoutTitle = state.activeDraft
+    ? localizeWorkout(state.workouts[state.activeDraft.workoutId], language).title
+    : '';
+
+  const completedWorkoutTitle = todayInfo.completedSession
+    ? localizeWorkout(state.workouts[todayInfo.completedSession.workoutId], language).title
+    : '';
 
   return (
     <div className="view-stack">
       {/* Header */}
       <header className="page-header">
         <div>
-          <span className="brand-kicker">HEROARK · 2027 PERIODIZATION</span>
-          <h1 className="page-title">Training Command</h1>
+          <span className="brand-kicker">{t.dashboard.kicker}</span>
+          <h1 className="page-title">{t.dashboard.title}</h1>
         </div>
         <button
           type="button"
           className="cycle-day-badge"
           onClick={() => setActiveScreen('calendar')}
         >
-          Day {todayInfo.cycleDay} / 8
+          {t.dashboard.dayOf8(todayInfo.cycleDay)}
         </button>
       </header>
 
@@ -68,13 +90,13 @@ export const DashboardView: React.FC = () => {
       {state.activeDraft ? (
         <div className="draft-banner">
           <div>
-            <span className="draft-kicker">WORKOUT IN PROGRESS</span>
+            <span className="draft-kicker">{t.dashboard.draftKicker}</span>
             <strong>
-              Workout {state.activeDraft.workoutId} — {state.activeDraft.workoutTitle}
+              {t.dashboard.workoutLabel(state.activeDraft.workoutId)} — {draftWorkoutTitle}
             </strong>
           </div>
           <button type="button" className="btn-primary-sm" onClick={resumeDraft}>
-            Resume
+            {t.dashboard.resume}
           </button>
         </div>
       ) : null}
@@ -85,24 +107,25 @@ export const DashboardView: React.FC = () => {
           <span className="date-pill">{today}</span>
           <span className={`status-badge ${todayInfo.completedSession ? 'done' : todayInfo.slot.type}`}>
             {todayInfo.completedSession
-              ? 'Completed Today'
+              ? t.dashboard.completedToday
               : todayInfo.isBeforeStart
-                ? 'Pre-Cycle'
+                ? t.dashboard.preCycle
                 : todayInfo.slot.type === 'workout'
-                  ? `Cycle Day ${todayInfo.cycleDay}`
+                  ? t.dashboard.cycleDay(todayInfo.cycleDay)
                   : todayInfo.isExtraRest
-                    ? 'Shifted Rest'
-                    : `Rest Day (${todayInfo.cycleDay}/8)`}
+                    ? t.dashboard.shiftedRest
+                    : t.dashboard.restDayBadge(todayInfo.cycleDay)}
           </span>
         </div>
 
         {todayInfo.isBeforeStart ? (
           <div className="hero-body">
-            <h2>Cycle Starts on {state.cycleSettings.cycleStartDate}</h2>
+            <h2>{t.dashboard.cycleStartsOn(state.cycleSettings.cycleStartDate)}</h2>
             <p className="hero-sub">
-              Your 8-day periodization cycle begins in{' '}
-              <strong>{nextWorkout.daysUntil} day{nextWorkout.daysUntil === 1 ? '' : 's'}</strong> with{' '}
-              {nextWorkout.label}.
+              {t.dashboard.cycleBeginsIn(
+                nextWorkout.daysUntil,
+                `${t.dashboard.workoutLabel(nextWorkout.workoutId)} — ${nextWorkoutTemplate.title}`
+              )}
             </p>
             <div className="hero-actions">
               <button
@@ -110,7 +133,7 @@ export const DashboardView: React.FC = () => {
                 className="btn-secondary"
                 onClick={() => setActiveScreen('settings')}
               >
-                Adjust Cycle Start Date
+                {t.dashboard.adjustStartDate}
               </button>
             </div>
           </div>
@@ -118,18 +141,20 @@ export const DashboardView: React.FC = () => {
           <div className="hero-body">
             <div className="completed-check">
               <CheckCircle2 size={24} />
-              <h2>Workout {todayInfo.completedSession.workoutId} Complete</h2>
+              <h2>{t.dashboard.workoutCompleteTitle(todayInfo.completedSession.workoutId)}</h2>
             </div>
             <p className="hero-sub">
-              {todayInfo.completedSession.workoutTitle} logged (
-              {todayInfo.completedSession.exercises.reduce((s, e) => s + e.sets.length, 0)} sets · Fatigue{' '}
-              {todayInfo.completedSession.fatigue ?? '-'}/10). Recovery day tomorrow!
+              {t.dashboard.workoutCompleteSub(
+                completedWorkoutTitle,
+                todayInfo.completedSession.exercises.reduce((s, e) => s + e.sets.length, 0),
+                todayInfo.completedSession.fatigue ?? '-'
+              )}
             </p>
           </div>
         ) : scheduledWorkout ? (
           <div className="hero-body">
             <span className="workout-code-label" style={{ color: scheduledWorkout.accentColor }}>
-              TODAY&apos;S SESSION · WORKOUT {scheduledWorkout.code}
+              {t.dashboard.todaysSession(scheduledWorkout.code)}
             </span>
             <h2>{scheduledWorkout.title}</h2>
             <p className="hero-sub">{scheduledWorkout.subtitle}</p>
@@ -137,9 +162,7 @@ export const DashboardView: React.FC = () => {
             {yesterdaySession ? (
               <div className="warning-banner">
                 <AlertCircle size={16} />
-                <span>
-                  You logged Workout {yesterdaySession.workoutId} yesterday. Consider resting today to keep 1 rest day between sessions.
-                </span>
+                <span>{t.dashboard.yesterdayWarning(yesterdaySession.workoutId)}</span>
               </div>
             ) : null}
 
@@ -165,7 +188,7 @@ export const DashboardView: React.FC = () => {
                 onClick={() => startWorkout(scheduledWorkout.id, today)}
               >
                 <Play size={18} fill="currentColor" />
-                <span>Start Workout {scheduledWorkout.code}</span>
+                <span>{t.dashboard.startWorkout(scheduledWorkout.code)}</span>
               </button>
               <button
                 type="button"
@@ -173,19 +196,20 @@ export const DashboardView: React.FC = () => {
                 onClick={() => delayToday(today)}
               >
                 <PauseCircle size={17} />
-                <span>Need Extra Rest (Shift Cycle +1 Day)</span>
+                <span>{t.dashboard.needExtraRest}</span>
               </button>
             </div>
           </div>
         ) : (
           <div className="hero-body">
             <span className="workout-code-label rest-accent">
-              <ShieldCheck size={15} /> {todayInfo.isExtraRest ? 'EXTRA RECOVERY DAY' : 'SCHEDULED RECOVERY DAY'}
+              <ShieldCheck size={15} />{' '}
+              {todayInfo.isExtraRest
+                ? t.dashboard.extraRecoveryBanner
+                : t.dashboard.scheduledRecoveryBanner}
             </span>
-            <h2>Rest & Tendon Recovery</h2>
-            <p className="hero-sub">
-              Straight-arm connective tissue recovers slower than muscle. Hydrate, sleep, and stay light on the wrists today.
-            </p>
+            <h2>{t.dashboard.restTitle}</h2>
+            <p className="hero-sub">{t.dashboard.restDesc}</p>
             <div className="hero-actions">
               {todayInfo.isExtraRest ? (
                 <button
@@ -193,7 +217,7 @@ export const DashboardView: React.FC = () => {
                   className="btn-secondary"
                   onClick={() => undoDelay(today)}
                 >
-                  <RotateCcw size={16} /> Undo Extra Rest Shift
+                  <RotateCcw size={16} /> {t.dashboard.undoExtraRest}
                 </button>
               ) : null}
               <button
@@ -201,7 +225,7 @@ export const DashboardView: React.FC = () => {
                 className="btn-ghost"
                 onClick={() => startWorkout(nextWorkout.workoutId, today)}
               >
-                <Dumbbell size={16} /> Train Next ({nextWorkout.workoutId}) Early
+                <Dumbbell size={16} /> {t.dashboard.trainNextEarly(nextWorkout.workoutId)}
               </button>
             </div>
           </div>
@@ -213,13 +237,13 @@ export const DashboardView: React.FC = () => {
         <div className="kpi-card">
           <div className="kpi-header">
             <CalendarIcon size={16} className="accent-icon" />
-            <span>Next Workout</span>
+            <span>{t.dashboard.nextWorkout}</span>
           </div>
           <div className="kpi-main">
             <strong>
               {nextWorkout.daysUntil === 1
-                ? 'Tomorrow'
-                : `In ${nextWorkout.daysUntil} days`}
+                ? t.dashboard.tomorrow
+                : t.dashboard.inDays(nextWorkout.daysUntil)}
             </strong>
             <span className="kpi-sub" style={{ color: nextWorkoutTemplate.accentColor }}>
               {nextWorkout.workoutId}: {nextWorkoutTemplate.title}
@@ -231,14 +255,14 @@ export const DashboardView: React.FC = () => {
         <div className="kpi-card">
           <div className="kpi-header">
             <Flame size={16} className="accent-icon" />
-            <span>Consistency (28d)</span>
+            <span>{t.dashboard.consistency28d}</span>
           </div>
           <div className="kpi-main">
             <strong>{consistency.percentage}%</strong>
             <span className="kpi-sub">
-              {consistency.completedCount}/{consistency.scheduledCount} sessions
+              {t.dashboard.sessionsCount(consistency.completedCount, consistency.scheduledCount)}
             </span>
-            <span className="kpi-date">Streak: {consistency.streakWorkouts} workouts</span>
+            <span className="kpi-date">{t.dashboard.streakWorkouts(consistency.streakWorkouts)}</span>
           </div>
         </div>
       </section>
@@ -246,13 +270,13 @@ export const DashboardView: React.FC = () => {
       {/* 8-Day Cycle Strip */}
       <section className="panel-card">
         <div className="panel-header">
-          <h3>Continuous 8-Day Cycle</h3>
+          <h3>{t.dashboard.continuousCycle}</h3>
           <button
             type="button"
             className="btn-link"
             onClick={() => setActiveScreen('calendar')}
           >
-            Open Calendar
+            {t.dashboard.openCalendar}
           </button>
         </div>
         <div className="cycle-strip">
@@ -278,42 +302,42 @@ export const DashboardView: React.FC = () => {
       <section className="panel-card">
         <div className="panel-header">
           <h3>
-            <Target size={16} className="accent-icon" /> 2027 Full Planche Goal
+            <Target size={16} className="accent-icon" /> {t.dashboard.goal2027}
           </h3>
           <button
             type="button"
             className="btn-link"
             onClick={() => setActiveScreen('analytics')}
           >
-            View Charts
+            {t.dashboard.viewCharts}
           </button>
         </div>
 
         <div className="goal-summary-row">
           <div>
-            <span className="goal-lbl">Latest Planche Best</span>
+            <span className="goal-lbl">{t.dashboard.latestPlancheBest}</span>
             <strong className="goal-val">
               {latestPlanche
                 ? `${latestPlanche.bestHoldSeconds}s @ ${latestPlanche.effectiveLoadKg}kg`
-                : 'No sets logged yet'}
+                : t.dashboard.noSetsLoggedYet}
             </strong>
             <span className="goal-meta">
               {latestPlanche
-                ? `${latestPlanche.bandName} (${latestPlanche.date})`
-                : `Target: ${state.profile.weightKg}kg unassisted Full Planche`}
+                ? `${latestBandName} (${latestPlanche.date})`
+                : t.dashboard.targetUnassisted(state.profile.weightKg)}
             </span>
           </div>
           <div className="priority-bars">
             <div className="prio-item">
-              <span>Planche</span>
+              <span>{t.dashboard.planche}</span>
               <strong>{state.profile.priorities.planche}%</strong>
             </div>
             <div className="prio-item">
-              <span>Support</span>
+              <span>{t.dashboard.support}</span>
               <strong>{state.profile.priorities.supporting}%</strong>
             </div>
             <div className="prio-item">
-              <span>Front Lever</span>
+              <span>{t.dashboard.frontLever}</span>
               <strong>{state.profile.priorities.frontLever}%</strong>
             </div>
           </div>
@@ -324,12 +348,12 @@ export const DashboardView: React.FC = () => {
       <section className="panel-card">
         <div className="panel-header">
           <h3>
-            <Clock size={16} className="accent-icon" /> All 4 Cycle Workouts
+            <Clock size={16} className="accent-icon" /> {t.dashboard.all4Workouts}
           </h3>
         </div>
         <div className="quick-workouts-grid">
           {(['A', 'B', 'C', 'D'] as const).map((wId) => {
-            const w = state.workouts[wId];
+            const w = localizeWorkout(state.workouts[wId], language);
             return (
               <button
                 key={wId}
@@ -341,7 +365,7 @@ export const DashboardView: React.FC = () => {
                   {w.code}
                 </span>
                 <span className="tile-title">{w.title}</span>
-                <span className="tile-meta">{w.exercises.length} exercises</span>
+                <span className="tile-meta">{t.dashboard.exercisesCount(w.exercises.length)}</span>
               </button>
             );
           })}

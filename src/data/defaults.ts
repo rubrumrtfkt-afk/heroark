@@ -459,6 +459,7 @@ export function createDefaultCycleSettings(startDate = getTodayLocalDate()): Cyc
     countdownBeforeHold: true,
     soundEnabled: true,
     vibrationEnabled: true,
+    language: 'en',
   };
 }
 

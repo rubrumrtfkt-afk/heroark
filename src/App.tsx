@@ -22,7 +22,17 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const AppShell: React.FC = () => {
-  const { state, loaded, today, activeScreen, setActiveScreen, startWorkout } = useApp();
+  const {
+    state,
+    language,
+    t,
+    setLanguage,
+    loaded,
+    today,
+    activeScreen,
+    setActiveScreen,
+    startWorkout,
+  } = useApp();
   const [isOffline, setIsOffline] = useState(
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
@@ -61,7 +71,7 @@ const AppShell: React.FC = () => {
     return (
       <div className="loading-screen">
         <div className="loading-mark">HEROARK</div>
-        <p>Loading 2027 Training Data...</p>
+        <p>{t.appLoading}</p>
       </div>
     );
   }
@@ -80,19 +90,19 @@ const AppShell: React.FC = () => {
     <div className="app-frame">
       {isOffline ? (
         <div className="offline-pill" role="status">
-          <WifiOff size={13} /> Offline Mode — Data Saved Locally
+          <WifiOff size={13} /> {t.offlineBanner}
         </div>
       ) : null}
 
       {installPrompt && !dismissInstall ? (
         <div className="install-banner">
           <div>
-            <strong>Install HeroArk</strong>
-            <span>Add to home screen for offline gym access</span>
+            <strong>{t.installTitle}</strong>
+            <span>{t.installSub}</span>
           </div>
           <div className="install-actions">
             <button type="button" className="btn-primary-sm" onClick={handleInstallClick}>
-              <Download size={14} /> Install
+              <Download size={14} /> {t.installBtn}
             </button>
             <button
               type="button"
@@ -105,6 +115,25 @@ const AppShell: React.FC = () => {
           </div>
         </div>
       ) : null}
+
+      <div className="top-lang-bar">
+        <div className="lang-switch" role="group" aria-label="Language selector">
+          <button
+            type="button"
+            className={`lang-btn ${language === 'en' ? 'active' : ''}`}
+            onClick={() => setLanguage('en')}
+          >
+            EN
+          </button>
+          <button
+            type="button"
+            className={`lang-btn ${language === 'pt-BR' ? 'active' : ''}`}
+            onClick={() => setLanguage('pt-BR')}
+          >
+            PT-BR
+          </button>
+        </div>
+      </div>
 
       <main className="app-main">
         {activeScreen === 'dashboard' && <DashboardView />}
@@ -121,7 +150,7 @@ const AppShell: React.FC = () => {
           onClick={() => setActiveScreen('dashboard')}
         >
           <Home size={20} />
-          <span>Today</span>
+          <span>{t.nav.today}</span>
         </button>
 
         <button
@@ -133,7 +162,7 @@ const AppShell: React.FC = () => {
             <Dumbbell size={20} />
             {state.activeDraft ? <span className="live-dot" /> : null}
           </div>
-          <span>Train</span>
+          <span>{t.nav.train}</span>
         </button>
 
         <button
@@ -142,7 +171,7 @@ const AppShell: React.FC = () => {
           onClick={() => setActiveScreen('calendar')}
         >
           <Calendar size={20} />
-          <span>Cycle</span>
+          <span>{t.nav.cycle}</span>
         </button>
 
         <button
@@ -151,7 +180,7 @@ const AppShell: React.FC = () => {
           onClick={() => setActiveScreen('analytics')}
         >
           <BarChart3 size={20} />
-          <span>Progress</span>
+          <span>{t.nav.progress}</span>
         </button>
 
         <button
@@ -160,7 +189,7 @@ const AppShell: React.FC = () => {
           onClick={() => setActiveScreen('settings')}
         >
           <Settings size={20} />
-          <span>Gear</span>
+          <span>{t.nav.gear}</span>
         </button>
       </nav>
     </div>

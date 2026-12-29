@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BellRing, Minus, Plus, SkipForward } from 'lucide-react';
+import { useApp } from '../context/AppContext';
 import { playRestCompleteChime } from '../lib/audio';
 
 interface RestTimerBarProps {
@@ -26,6 +27,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
   onAdjustSeconds,
   onDismiss,
 }) => {
+  const { t } = useApp();
   const [remainingSec, setRemainingSec] = useState(0);
   const [finished, setFinished] = useState(false);
 
@@ -73,10 +75,10 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
           <span className="rest-timer-badge">
             {finished ? (
               <>
-                <BellRing size={15} /> REST COMPLETE — GO!
+                <BellRing size={15} /> {t.execution.restComplete}
               </>
             ) : (
-              'REST TIMER'
+              t.execution.restTimer
             )}
           </span>
           <span className="rest-timer-clock">{formatMmSs(remainingSec)}</span>
@@ -104,7 +106,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
             </>
           ) : null}
           <button type="button" className="btn-rest-skip" onClick={onDismiss}>
-            <SkipForward size={14} /> {finished ? 'Ready' : 'Skip'}
+            <SkipForward size={14} /> {finished ? t.execution.ready : t.execution.skip}
           </button>
         </div>
       </div>

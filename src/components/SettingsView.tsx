@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   Download,
+  Globe,
   Plus,
   RotateCcw,
   Sliders,
@@ -9,12 +10,16 @@ import {
   User,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { localizeBandName } from '../i18n/translations';
 import { createBackupPayload } from '../lib/storage';
 import { ResistanceBand } from '../types/training';
 
 export const SettingsView: React.FC = () => {
   const {
     state,
+    language,
+    t,
+    setLanguage,
     updateCycleSettings,
     updateProfile,
     upsertBand,
@@ -44,7 +49,7 @@ export const SettingsView: React.FC = () => {
     upsertBand(band);
     setNewBandName('');
     setNewBandKg(12);
-    setStatusMessage({ type: 'ok', text: `Added band "${band.name}".` });
+    setStatusMessage({ type: 'ok', text: t.settings.toastAddedBand(band.name) });
   };
 
   const handleExportBackup = () => {
@@ -57,7 +62,7 @@ export const SettingsView: React.FC = () => {
     a.download = `heroark-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    setStatusMessage({ type: 'ok', text: 'Backup JSON exported.' });
+    setStatusMessage({ type: 'ok', text: t.settings.toastExported });
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -66,11 +71,11 @@ export const SettingsView: React.FC = () => {
     try {
       const text = await file.text();
       importBackupJson(text);
-      setStatusMessage({ type: 'ok', text: 'Backup restored successfully!' });
+      setStatusMessage({ type: 'ok', text: t.settings.toastImported });
     } catch (err) {
       setStatusMessage({
         type: 'err',
-        text: err instanceof Error ? err.message : 'Failed to import backup.',
+        text: err instanceof Error ? err.message : t.settings.toastImportError,
       });
     } finally {
       e.target.value = '';
@@ -81,8 +86,8 @@ export const SettingsView: React.FC = () => {
     <div className="view-stack">
       <header className="page-header">
         <div>
-          <span className="brand-kicker">CYCLE · BANDS · BACKUPS</span>
-          <h1 className="page-title">Settings & Gear</h1>
+          <span className="brand-kicker">{t.settings.kicker}</span>
+          <h1 className="page-title">{t.settings.title}</h1>
         </div>
       </header>
 
@@ -90,18 +95,43 @@ export const SettingsView: React.FC = () => {
         <div className={`toast-banner ${statusMessage.type}`}>{statusMessage.text}</div>
       ) : null}
 
+      {/* Language Selector */}
+      <section className="panel-card">
+        <div className="panel-header">
+          <h3>
+            <Globe size={16} className="accent-icon" /> {t.settings.languageLabel}
+          </h3>
+        </div>
+        <div className="pill-row">
+          <button
+            type="button"
+            className={`rpe-pill ${language === 'en' ? 'active' : ''}`}
+            onClick={() => setLanguage('en')}
+          >
+            English (US)
+          </button>
+          <button
+            type="button"
+            className={`rpe-pill ${language === 'pt-BR' ? 'active' : ''}`}
+            onClick={() => setLanguage('pt-BR')}
+          >
+            Português (BR)
+          </button>
+        </div>
+      </section>
+
       {/* Cycle & Timer Configuration */}
       <section className="panel-card">
         <div className="panel-header">
           <h3>
-            <Sliders size={16} className="accent-icon" /> 8-Day Cycle & Timer Settings
+            <Sliders size={16} className="accent-icon" /> {t.settings.cycleAndTimerTitle}
           </h3>
         </div>
 
         <div className="form-grid">
           <div className="field-block">
             <label htmlFor="cycle-start-input" className="field-label">
-              Cycle Start Date (Day 1 = Workout A)
+              {t.settings.cycleStartDateLabel}
             </label>
             <input
               id="cycle-start-input"
@@ -111,14 +141,14 @@ export const SettingsView: React.FC = () => {
               onChange={(e) => {
                 if (e.target.value) {
                   updateCycleSettings({ cycleStartDate: e.target.value, extraRestDates: [] });
-                  setStatusMessage({ type: 'ok', text: `Cycle start date set to ${e.target.value}.` });
+                  setStatusMessage({ type: 'ok', text: t.settings.toastStartDate(e.target.value) });
                 }
               }}
             />
           </div>
 
           <label className="toggle-row">
-            <span>Auto-start Rest Timer after logging a set</span>
+            <span>{t.settings.autoStartRest}</span>
             <input
               type="checkbox"
               checked={state.cycleSettings.autoStartRestTimer}
@@ -127,7 +157,7 @@ export const SettingsView: React.FC = () => {
           </label>
 
           <label className="toggle-row">
-            <span>3-second &ldquo;Get Ready&rdquo; countdown before Static Hold Stopwatch</span>
+            <span>{t.settings.countdownBeforeHold}</span>
             <input
               type="checkbox"
               checked={state.cycleSettings.countdownBeforeHold}
@@ -136,7 +166,7 @@ export const SettingsView: React.FC = () => {
           </label>
 
           <label className="toggle-row">
-            <span>Audio chimes & milestone ticks</span>
+            <span>{t.settings.audioChimes}</span>
             <input
               type="checkbox"
               checked={state.cycleSettings.soundEnabled}
@@ -145,7 +175,7 @@ export const SettingsView: React.FC = () => {
           </label>
 
           <label className="toggle-row">
-            <span>Haptic vibration alerts</span>
+            <span>{t.settings.vibrationAlerts}</span>
             <input
               type="checkbox"
               checked={state.cycleSettings.vibrationEnabled}
@@ -158,55 +188,57 @@ export const SettingsView: React.FC = () => {
       {/* Resistance Band Manager */}
       <section className="panel-card">
         <div className="panel-header">
-          <h3>Resistance Band Manager</h3>
-          <span className="chart-sub">Effective Load = BW - Band</span>
+          <h3>{t.settings.bandManagerTitle}</h3>
+          <span className="chart-sub">{t.settings.bandFormula}</span>
         </div>
 
         <div className="band-manager-list">
-          {state.bands.map((band) => (
-            <div key={band.id} className="band-manager-row">
-              <div className="band-mgr-left">
-                <span className="band-dot" style={{ backgroundColor: band.colorHex }} />
-                <div>
-                  <strong>{band.name}</strong>
-                  <span className="pr-sub">
-                    {band.assistanceKg} kg assistance ·{' '}
-                    {Math.max(0, state.profile.weightKg - band.assistanceKg)} kg effective
-                  </span>
+          {state.bands.map((band) => {
+            const effKg = Math.max(0, state.profile.weightKg - band.assistanceKg);
+            return (
+              <div key={band.id} className="band-manager-row">
+                <div className="band-mgr-left">
+                  <span className="band-dot" style={{ backgroundColor: band.colorHex }} />
+                  <div>
+                    <strong>{localizeBandName(band, language)}</strong>
+                    <span className="pr-sub">
+                      {t.settings.assistanceKg(band.assistanceKg, effKg)}
+                    </span>
+                  </div>
+                </div>
+                <div className="band-mgr-actions">
+                  {band.id !== 'none' ? (
+                    <>
+                      <input
+                        type="number"
+                        min="1"
+                        max="65"
+                        aria-label={`Assistance kg for ${band.name}`}
+                        className="mini-kg-input"
+                        value={band.assistanceKg}
+                        onChange={(e) =>
+                          upsertBand({
+                            ...band,
+                            assistanceKg: Math.max(0, Number(e.target.value)),
+                          })
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="btn-delete-set"
+                        onClick={() => deleteBand(band.id)}
+                        aria-label={`Delete ${band.name}`}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </>
+                  ) : (
+                    <span className="locked-tag">{t.settings.baseline}</span>
+                  )}
                 </div>
               </div>
-              <div className="band-mgr-actions">
-                {band.id !== 'none' ? (
-                  <>
-                    <input
-                      type="number"
-                      min="1"
-                      max="65"
-                      aria-label={`Assistance kg for ${band.name}`}
-                      className="mini-kg-input"
-                      value={band.assistanceKg}
-                      onChange={(e) =>
-                        upsertBand({
-                          ...band,
-                          assistanceKg: Math.max(0, Number(e.target.value)),
-                        })
-                      }
-                    />
-                    <button
-                      type="button"
-                      className="btn-delete-set"
-                      onClick={() => deleteBand(band.id)}
-                      aria-label={`Delete ${band.name}`}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </>
-                ) : (
-                  <span className="locked-tag">Baseline</span>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <form className="add-band-form" onSubmit={handleAddBand}>
@@ -219,7 +251,7 @@ export const SettingsView: React.FC = () => {
           />
           <input
             type="text"
-            placeholder="Custom band / combo (e.g. Red + Yellow)"
+            placeholder={t.settings.customBandPlaceholder}
             value={newBandName}
             onChange={(e) => setNewBandName(e.target.value)}
             className="text-input"
@@ -234,7 +266,7 @@ export const SettingsView: React.FC = () => {
             className="mini-kg-input"
           />
           <button type="submit" className="btn-primary-sm">
-            <Plus size={16} /> Add
+            <Plus size={16} /> {t.settings.add}
           </button>
         </form>
       </section>
@@ -243,14 +275,14 @@ export const SettingsView: React.FC = () => {
       <section className="panel-card">
         <div className="panel-header">
           <h3>
-            <User size={16} className="accent-icon" /> Athlete Profile
+            <User size={16} className="accent-icon" /> {t.settings.athleteProfileTitle}
           </h3>
         </div>
 
         <div className="profile-two-col">
           <div className="field-block">
             <label htmlFor="weight-profile" className="field-label">
-              Bodyweight (kg)
+              {t.settings.bodyweightLabel}
             </label>
             <input
               id="weight-profile"
@@ -263,7 +295,7 @@ export const SettingsView: React.FC = () => {
           </div>
           <div className="field-block">
             <label htmlFor="height-profile" className="field-label">
-              Height (cm)
+              {t.settings.heightLabel}
             </label>
             <input
               id="height-profile"
@@ -277,16 +309,16 @@ export const SettingsView: React.FC = () => {
 
         <div className="profile-meta-list">
           <p>
-            <strong>Primary Goal:</strong> {state.profile.primaryGoal}
+            <strong>{t.settings.primaryGoal}</strong> {state.profile.primaryGoal}
           </p>
           <p>
-            <strong>Secondary Goal:</strong> {state.profile.secondaryGoal}
+            <strong>{t.settings.secondaryGoal}</strong> {state.profile.secondaryGoal}
           </p>
           <p>
-            <strong>Current Planche:</strong> {state.profile.currentPlancheLevel}
+            <strong>{t.settings.currentPlanche}</strong> {state.profile.currentPlancheLevel}
           </p>
           <p>
-            <strong>Current Front Lever:</strong> {state.profile.currentFrontLeverLevel}
+            <strong>{t.settings.currentFL}</strong> {state.profile.currentFrontLeverLevel}
           </p>
         </div>
       </section>
@@ -294,13 +326,13 @@ export const SettingsView: React.FC = () => {
       {/* Data Persistence & Backups */}
       <section className="panel-card">
         <div className="panel-header">
-          <h3>Backup Export & Import</h3>
-          <span className="chart-sub">{state.sessions.length} sessions stored</span>
+          <h3>{t.settings.backupTitle}</h3>
+          <span className="chart-sub">{t.settings.sessionsStored(state.sessions.length)}</span>
         </div>
 
         <div className="backup-actions-row">
           <button type="button" className="btn-primary" onClick={handleExportBackup}>
-            <Download size={16} /> Export JSON Backup
+            <Download size={16} /> {t.settings.exportBackup}
           </button>
 
           <button
@@ -308,7 +340,7 @@ export const SettingsView: React.FC = () => {
             className="btn-secondary"
             onClick={() => fileInputRef.current?.click()}
           >
-            <Upload size={16} /> Import Backup
+            <Upload size={16} /> {t.settings.importBackup}
           </button>
           <input
             ref={fileInputRef}
@@ -326,28 +358,28 @@ export const SettingsView: React.FC = () => {
               className="btn-text-danger"
               onClick={() => setConfirmReset(true)}
             >
-              <RotateCcw size={14} /> Reset All Data to Defaults
+              <RotateCcw size={14} /> {t.settings.resetAll}
             </button>
           ) : (
             <div className="confirm-discard-row">
-              <span>Erase all logged history and settings?</span>
+              <span>{t.settings.resetConfirm}</span>
               <button
                 type="button"
                 className="btn-danger-sm"
                 onClick={() => {
                   resetAllData();
                   setConfirmReset(false);
-                  setStatusMessage({ type: 'ok', text: 'Reset complete.' });
+                  setStatusMessage({ type: 'ok', text: t.settings.toastReset });
                 }}
               >
-                Confirm Reset
+                {t.settings.confirmReset}
               </button>
               <button
                 type="button"
                 className="btn-ghost-sm"
                 onClick={() => setConfirmReset(false)}
               >
-                Cancel
+                {t.execution.cancel}
               </button>
             </div>
           )}
